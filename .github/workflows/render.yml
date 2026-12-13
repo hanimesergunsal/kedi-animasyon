@@ -1,0 +1,53 @@
+name: Manim Video Render
+
+on:
+  # scene.py değiştiğinde otomatik çalışır
+  push:
+    branches: [main]
+    paths:
+      - "scene.py"
+      - ".github/workflows/render.yml"
+  # Actions sekmesinden elle de başlatılabilir
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Sistem paketlerini kur
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libcairo2-dev libpango1.0-dev pkg-config python3-dev
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Manim kur
+        run: |
+          python -m pip install --upgrade pip
+          pip install "manim>=0.18,<0.20"
+
+      - name: Animasyonu render et (1080p, 30 fps)
+        run: manim -r 1920,1080 --fps 30 --media_dir media scene.py CatNinja
+
+      - name: MP4'ü tam 30 saniyeye ayarla
+        run: |
+          mkdir -p output
+          SRC=$(find media/videos -name "CatNinja.mp4" | head -n 1)
+          echo "Bulunan video: $SRC"
+          ffmpeg -y -i "$SRC" -t 30 -c:v libx264 -pix_fmt yuv420p -an output/kedi-ninja-30sn.mp4
+
+      - name: MP4'ü yükle (Actions sayfasından indirilebilir)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kedi-ninja-video
+          path: output/kedi-ninja-30sn.mp4
